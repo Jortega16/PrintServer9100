@@ -1,0 +1,50 @@
+name: Tests and release
+
+on:
+  push:
+    branches: [main, develop]
+    tags: ['v*']
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package source
+        shell: pwsh
+        run: |
+          $paths = @(
+            'README.md',
+            'firewall.ps1',
+            'install_service.ps1',
+            'manual_test.ps1',
+            'requirements.txt',
+            'server.py',
+            'test_client.py',
+            'test_server.ps1',
+            'tests'
+          )
+          Compress-Archive -Path $paths -DestinationPath PrintServer9100.zip
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$env:GITHUB_REF_NAME" .\PrintServer9100.zip --title "$env:GITHUB_REF_NAME" --generate-notes
